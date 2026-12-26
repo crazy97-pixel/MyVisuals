@@ -8,7 +8,7 @@ import java.util.Properties;
 public class Config {
     public enum Feature {
         KNIFE("Butterfly Messer"),
-        KNIFE_SPIN("Messer-Trick bei Klick"),
+        KNIFE_SPIN("Messer-Trick beim Hauen"),
         HIT("Hit-Animation"),
         TARGET_HUD("Target HUD"),
         AURA("Aura um Gegner"),
@@ -30,8 +30,8 @@ public class Config {
         Feature(String label) { this.label = label; }
     }
 
-    public static final String[] COLOR_NAMES = {"Schatten", "Lila", "Blau", "Weiß", "Rot"};
-    private static final int[] COLORS = {0xFFB8EE, 0xB48CFF, 0x4FC3FF, 0xF0F0FF, 0xFF4F6D};
+    public static final String[] COLOR_NAMES = {"Lila", "Schatten", "Blau", "Weiß", "Rot"};
+    private static final int[] COLORS = {0xB48CFF, 0xFFB8EE, 0x4FC3FF, 0xF0F0FF, 0xFF4F6D};
     public static int colorIndex = 0;
 
     public static int color() {
@@ -40,7 +40,7 @@ public class Config {
 
     /** Dunkle Grundfarbe zur gewählten Farbe. */
     public static int darkColor() {
-        if (colorIndex == 0) return 0x3B2438;
+        if (colorIndex == 1) return 0x3B2438;
         int c = color();
         return (((c >> 16) & 255) * 2 / 5) << 16 | (((c >> 8) & 255) * 2 / 5) << 8 | ((c & 255) * 2 / 5);
     }

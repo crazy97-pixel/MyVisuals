@@ -119,6 +119,7 @@ public class VisualsMod implements ClientModInitializer {
             target = null;
         }
         selfEffects(client);
+        if (p.handSwinging) Knife.startTrick();
 
         if (ringTicks > 0) {
             double r = (7 - ringTicks) * 0.28;

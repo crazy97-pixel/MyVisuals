@@ -27,15 +27,44 @@ public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntity
         if (state.invisible || mc.player == null || state.id != mc.player.getId()) return;
 
         float time = (Util.getMeasuringTimeMs() % 1000000) / 1000f;
-        if (Feature.WINGS.on) wings(m, queue, time, state.sneaking);
+        if (Feature.WINGS.on) wings(m, queue, state.sneaking);
+        if (Feature.KNIFE.on) knifeInHand(m, queue, state.sneaking);
         if (Feature.RINGS.on) rings(m, queue, time);
         if (Feature.SPIKES.on) spikes(m, queue, time);
         if (Feature.CROWN.on) crown(m, queue, time);
         if (Feature.AURORA.on) aurora(m, queue, time, state.bodyYaw);
     }
 
-    private void wings(MatrixStack m, OrderedRenderCommandQueue queue, float time, boolean sneaking) {
-        float flap = 22f + (float) Math.sin(time * 2.6) * 16f;
+    private static long lastFrame;
+    private static float walk;
+    private static float phase;
+
+    private void knifeInHand(MatrixStack m, OrderedRenderCommandQueue queue, boolean sneaking) {
+        var arm = getContextModel().rightArm;
+        m.push();
+        m.translate(-5f / 16f, (sneaking ? 5.2f : 2f) / 16f, 0f);
+        m.multiply(RotationAxis.POSITIVE_Z.rotation(arm.roll));
+        m.multiply(RotationAxis.POSITIVE_Y.rotation(arm.yaw));
+        m.multiply(RotationAxis.POSITIVE_X.rotation(arm.pitch));
+        // Hand am Ende des Arms, Klinge zeigt nach vorne
+        m.translate(-1f / 16f, 10f / 16f, -0.2f);
+        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-90f));
+        m.scale(1.3f, 1.3f, 1.3f);
+        Knife.draw(m, queue);
+        m.pop();
+    }
+
+    private void wings(MatrixStack m, OrderedRenderCommandQueue queue, boolean sneaking) {
+        // beim Laufen schlagen die Flügel schneller und weiter
+        long now = Util.getMeasuringTimeMs();
+        float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        double speed = MinecraftClient.getInstance().player.getVelocity().horizontalLength();
+        walk += ((float) Math.min(1.0, speed * 5) - walk) * Math.min(1f, dt * 8);
+        phase = (phase + dt * (2.4f + walk * 7f)) % (float) (Math.PI * 2);
+        float beat = (float) Math.sin(phase);
+        float flap = 22f + beat * (10f + walk * 26f);
+        float lift = beat * (3f + walk * 18f);
         int dark = Config.darkColor();
         int glow = Config.color();
 
@@ -43,6 +72,7 @@ public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntity
             m.push();
             m.translate(side * 0.08f, sneaking ? 0.4f : 0.24f, 0.17f);
             m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
+            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-side * lift));
             float s = side;
             queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
                 Matrix4f p = entry.getPositionMatrix();

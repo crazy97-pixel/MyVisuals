@@ -25,6 +25,7 @@ import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
 public class VisualsMod implements ClientModInitializer {
+    public static KeyBinding menuKey;
     private LivingEntity target;
     private int targetTicks;
     private boolean wasOnGround = true;
@@ -36,7 +37,7 @@ public class VisualsMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
-        KeyBinding menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Visuals Menü", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
                 KeyBinding.Category.create(Identifier.of("myvisuals", "main"))));
 

@@ -10,33 +10,42 @@ import org.joml.Matrix4f;
 
 /** Butterfly-Messer mit Tanto-Klinge. Die Farbe folgt der Flügelfarbe. */
 public class Knife {
-    private static final long DURATION = 900;
+    private static final long DURATION = 1400;
     private static long start;
+    private static int trick;
 
-    // Zeit, freier Griff, Klinge, Handgelenk (Grad). Der gehaltene Griff bleibt in der Hand.
-    private static final float[][] FRAMES = {
-            {0.00f, 0, 0, 0},
-            {0.14f, -180, 0, -15},    // freier Griff klappt auf
-            {0.30f, -180, -180, 10},  // Klinge fällt in den Griff
-            {0.44f, -360, -180, 0},   // geschlossen
-            {0.58f, -360, -180, 55},  // Handgelenk rollt
-            {0.70f, -180, -180, -10}, // wieder aufschwingen
-            {0.85f, -180, -360, 15},  // Klinge schwingt raus
-            {1.00f, -360, -360, 0}    // offen
+    // Zeit, freier Griff, Klinge, Handgelenk (Grad). Drei Tricks, die sich abwechseln.
+    private static final float[][][] TRICKS = {
+            { // Aufklappen, schließen, Rolle
+                    {0.00f, 0, 0, 0}, {0.12f, -180, 0, -20}, {0.26f, -180, -180, 15}, {0.38f, -360, -180, 0},
+                    {0.55f, -360, -180, 380}, {0.68f, -180, -180, 350}, {0.82f, -180, -360, 375}, {1.00f, -360, -360, 360}
+            },
+            { // Helikopter: zwei volle Drehungen
+                    {0.00f, 0, 0, 0}, {0.15f, -180, 0, 120}, {0.35f, -360, -180, 360},
+                    {0.60f, -360, -360, 600}, {0.80f, -540, -360, 700}, {1.00f, -720, -360, 720}
+            },
+            { // Doppelte Klappe rückwärts
+                    {0.00f, 0, 0, 0}, {0.14f, -180, 180, -90}, {0.30f, 0, 360, -200}, {0.48f, -180, 360, -360},
+                    {0.66f, -360, 540, -520}, {0.84f, -360, 720, -700}, {1.00f, -360, 720, -720}
+            }
     };
 
     /** Wird beim Hauen aufgerufen; ein laufender Trick wird erst zu Ende gespielt. */
     public static void startTrick() {
         long now = Util.getMeasuringTimeMs();
-        if (Config.Feature.KNIFE_SPIN.on && now - start >= DURATION) start = now;
+        if (Config.Feature.KNIFE_SPIN.on && now - start >= DURATION) {
+            start = now;
+            trick = (trick + 1) % TRICKS.length;
+        }
     }
 
     private static float[] pose() {
         float t = Math.min(1f, (Util.getMeasuringTimeMs() - start) / (float) DURATION);
+        float[][] frames = TRICKS[trick];
         int i = 1;
-        while (i < FRAMES.length - 1 && t > FRAMES[i][0]) i++;
-        float[] a = FRAMES[i - 1];
-        float[] b = FRAMES[i];
+        while (i < frames.length - 1 && t > frames[i][0]) i++;
+        float[] a = frames[i - 1];
+        float[] b = frames[i];
         float k = Math.max(0f, Math.min(1f, (t - a[0]) / (b[0] - a[0])));
         k = k * k * (3 - 2 * k);
         return new float[]{a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k};
@@ -63,65 +72,90 @@ public class Knife {
         m.push();
         m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(pose[2]));
 
-        handle(m, queue, -0.014f, 0f, -0.013f);
-        handle(m, queue, 0.014f, pose[0], 0.013f);
+        handle(m, queue, -0.022f, 0f, -0.02f);
+        handle(m, queue, 0.022f, pose[0], 0.02f);
 
         m.push();
         m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(pose[1]));
         blade(m, queue);
         m.pop();
 
-        // zwei Drehstifte
-        rect(m, queue, -0.022f, -0.009f, -0.006f, 0.007f, 0.026f, 0xFF000000 | Config.color());
-        rect(m, queue, 0.006f, -0.009f, 0.022f, 0.007f, 0.026f, 0xFF000000 | Config.color());
+        // Drehstifte
+        rect(m, queue, -0.03f, -0.012f, -0.012f, 0.008f, 0.042f, 0xFF6B6B7A);
+        rect(m, queue, 0.012f, -0.012f, 0.03f, 0.008f, 0.042f, 0xFF6B6B7A);
         m.pop();
     }
 
+    // gezackte Klinge: Höhe, linke Kante, rechte Kante
+    private static final float[][] BLADE = {
+            {0.00f, -0.022f, 0.022f}, {0.05f, -0.026f, 0.026f}, {0.07f, -0.042f, 0.032f},
+            {0.13f, -0.032f, 0.032f}, {0.25f, -0.032f, 0.036f}, {0.28f, -0.050f, 0.036f},
+            {0.33f, -0.064f, 0.032f}, {0.38f, -0.032f, 0.028f}, {0.43f, 0.020f, 0.026f}
+    };
+
     private static void blade(MatrixStack m, OrderedRenderCommandQueue queue) {
-        int steel = 0xFF45454F;
-        int edge = 0xFF9A98A8;
-        int accent = 0xFF000000 | Config.color();
-        // Ansatz
-        prism(m, queue, 0.006f, steel, -0.026f, 0.0f, 0.026f, 0.0f, 0.022f, 0.05f, -0.022f, 0.05f);
-        // Wellenschliff
-        prism(m, queue, 0.006f, steel, -0.022f, 0.05f, 0.010f, 0.05f, 0.010f, 0.13f, -0.022f, 0.13f);
-        for (int i = 0; i < 5; i++) {
-            float y = 0.05f + i * 0.016f;
-            prism(m, queue, 0.005f, edge, 0.010f, y, 0.024f, y + 0.012f, 0.010f, y + 0.016f, 0.010f, y + 0.008f);
+        int color = Config.color();
+        for (int i = 0; i < BLADE.length - 1; i++) {
+            float[] a = BLADE[i];
+            float[] b = BLADE[i + 1];
+            // am Griff fast weiß, zur Spitze hin die volle Farbe
+            float f = Math.min(1f, a[0] / 0.3f);
+            int core = mix(0xFFFFFF, color, f * 0.75f);
+            prism(m, queue, 0.014f, 0xFF000000 | core, a[1], a[0], a[2], a[0], b[2], b[0], b[1], b[0]);
+            // Leuchten in zwei Schichten
+            glow(m, queue, 0.020f, 0.012f, 0x55000000 | color, a, b);
+            glow(m, queue, 0.026f, 0.028f, 0x22000000 | color, a, b);
         }
-        // Klinge und Schneide
-        prism(m, queue, 0.006f, steel, -0.022f, 0.13f, 0.012f, 0.13f, 0.014f, 0.28f, -0.022f, 0.29f);
-        prism(m, queue, 0.004f, edge, 0.012f, 0.13f, 0.028f, 0.14f, 0.030f, 0.29f, 0.014f, 0.28f);
-        // schräge Tanto-Spitze
-        prism(m, queue, 0.004f, edge, -0.022f, 0.29f, 0.014f, 0.28f, 0.030f, 0.29f, -0.020f, 0.38f);
-        // Farbstreifen
-        prism(m, queue, 0.0068f, accent, -0.014f, 0.14f, -0.004f, 0.14f, -0.004f, 0.25f, -0.014f, 0.23f);
+        // Rille in der Mitte
+        rect(m, queue, -0.006f, 0.09f, 0.002f, 0.24f, 0.0155f, 0xFF000000 | mix(color, 0x000000, 0.35f));
+    }
+
+    private static void glow(MatrixStack m, OrderedRenderCommandQueue queue, float depth, float grow, int color,
+                             float[] a, float[] b) {
+        queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
+            Matrix4f p = entry.getPositionMatrix();
+            float[] q = {a[1] - grow, a[0], a[2] + grow, a[0], b[2] + grow, b[0], b[1] - grow, b[0]};
+            quad(p, vc, color, q[0], q[1], depth, q[2], q[3], depth, q[4], q[5], depth, q[6], q[7], depth);
+            quad(p, vc, color, q[6], q[7], -depth, q[4], q[5], -depth, q[2], q[3], -depth, q[0], q[1], -depth);
+        });
     }
 
     private static void handle(MatrixStack m, OrderedRenderCommandQueue queue, float x, float angle, float z) {
-        int accent = 0xFF000000 | Config.color();
-        int dark = 0xFF000000 | Config.darkColor();
-        int black = 0xFF1E1D24;
-        int gray = 0xFF77757F;
+        int body = 0xFF44434F;
+        int light = 0xFF5C5B69;
+        int hole = 0xFF0E0D12;
         m.push();
         m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(angle));
         m.translate(x, 0f, z);
-        rect(m, queue, -0.013f, -0.31f, 0.013f, 0.012f, 0.008f, black);
-
-        // Tarnmuster aus schrägen Flecken
-        int[] camo = {dark, gray, accent, dark, accent, gray, dark};
-        for (int i = 0; i < camo.length; i++) {
-            float y = -0.285f + i * 0.037f;
-            float tilt = (i % 2 == 0) ? 0.016f : -0.012f;
-            float left = (i % 3 == 0) ? -0.013f : -0.008f;
-            float right = (i % 3 == 1) ? 0.013f : 0.007f;
-            prism(m, queue, 0.0092f, camo[i], left, y, right, y + tilt,
-                    right, y + tilt + 0.02f, left, y + 0.026f);
+        int parts = 9;
+        for (int i = 0; i < parts; i++) {
+            float a = i / (float) parts;
+            float b = (i + 1) / (float) parts;
+            float xa = bend(a), xb = bend(b);
+            float ya = 0.012f - a * 0.33f, yb = 0.012f - b * 0.33f;
+            prism(m, queue, 0.017f, body, xb - 0.02f, yb, xb + 0.02f, yb, xa + 0.02f, ya, xa - 0.02f, ya);
+            prism(m, queue, 0.019f, light, xb - 0.007f, yb, xb + 0.007f, yb, xa + 0.007f, ya, xa - 0.007f, ya);
         }
-        // Nieten oben und unten
-        rect(m, queue, -0.006f, -0.028f, 0.006f, -0.016f, 0.012f, accent);
-        rect(m, queue, -0.006f, -0.302f, 0.006f, -0.290f, 0.012f, accent);
+        // Löcher
+        for (float s : new float[]{0.12f, 0.22f, 0.78f, 0.90f}) {
+            float cx = bend(s);
+            float cy = 0.012f - s * 0.33f;
+            rect(m, queue, cx - 0.008f, cy - 0.008f, cx + 0.008f, cy + 0.008f, 0.021f, hole);
+        }
         m.pop();
+    }
+
+    // Griffe biegen sich zum Ende hin
+    private static float bend(float s) {
+        float k = Math.max(0f, s - 0.3f);
+        return k * k * 0.19f;
+    }
+
+    private static int mix(int a, int b, float f) {
+        int r = (int) (((a >> 16) & 255) * (1 - f) + ((b >> 16) & 255) * f);
+        int g = (int) (((a >> 8) & 255) * (1 - f) + ((b >> 8) & 255) * f);
+        int bl = (int) ((a & 255) * (1 - f) + (b & 255) * f);
+        return r << 16 | g << 8 | bl;
     }
 
     private static void rect(MatrixStack m, OrderedRenderCommandQueue queue, float x1, float y1,

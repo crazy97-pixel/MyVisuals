@@ -10,20 +10,30 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
-        int y = 30;
+        int i = 0;
         for (Config.Feature f : Config.Feature.values()) {
             addDrawableChild(ButtonWidget.builder(label(f), b -> {
                 f.on = !f.on;
                 b.setMessage(label(f));
                 Config.save();
-            }).dimensions(width / 2 - 100, y, 200, 20).build());
-            y += 22;
+            }).dimensions(width / 2 - 154 + (i % 2) * 158, 30 + (i / 2) * 22, 150, 20).build());
+            i++;
         }
+        int y = 30 + ((i + 1) / 2) * 22 + 4;
+        addDrawableChild(ButtonWidget.builder(colorLabel(), b -> {
+            Config.colorIndex = (Config.colorIndex + 1) % Config.COLOR_NAMES.length;
+            b.setMessage(colorLabel());
+            Config.save();
+        }).dimensions(width / 2 - 154, y, 150, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Alles aus"), b -> {
             for (Config.Feature f : Config.Feature.values()) f.on = false;
             Config.save();
             clearAndInit();
-        }).dimensions(width / 2 - 100, y + 4, 200, 20).build());
+        }).dimensions(width / 2 + 4, y, 150, 20).build());
+    }
+
+    private static Text colorLabel() {
+        return Text.literal("Farbe: " + Config.COLOR_NAMES[Config.colorIndex]);
     }
 
     private static Text label(Config.Feature f) {

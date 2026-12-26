@@ -1,7 +1,9 @@
 package de.visuals;
 
+import de.visuals.Config.Feature;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
@@ -10,7 +12,9 @@ import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.RotationAxis;
+import org.joml.Matrix4f;
 
+/** Alle Kosmetik-Effekte am eigenen Spieler. */
 public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     public Wings(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
         super(context);
@@ -20,63 +24,188 @@ public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntity
     public void render(MatrixStack m, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state,
                        float limbAngle, float limbDistance) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (!Config.Feature.WINGS.on || state.invisible || mc.player == null || state.id != mc.player.getId()) return;
+        if (state.invisible || mc.player == null || state.id != mc.player.getId()) return;
 
-        float time = (Util.getMeasuringTimeMs() % 100000) / 1000f;
-        float flap = 25f + (float) Math.sin(time * 3.0) * 18f;
-        int color = Config.color();
+        float time = (Util.getMeasuringTimeMs() % 1000000) / 1000f;
+        if (Feature.WINGS.on) wings(m, queue, time, state.sneaking);
+        if (Feature.RINGS.on) rings(m, queue, time);
+        if (Feature.SPIKES.on) spikes(m, queue, time);
+        if (Feature.CROWN.on) crown(m, queue, time);
+        if (Feature.AURORA.on) aurora(m, queue, time, state.bodyYaw);
+    }
+
+    private void wings(MatrixStack m, OrderedRenderCommandQueue queue, float time, boolean sneaking) {
+        float flap = 22f + (float) Math.sin(time * 2.6) * 16f;
+        int dark = Config.darkColor();
+        int glow = Config.color();
 
         for (int side = -1; side <= 1; side += 2) {
             m.push();
-            m.translate(side * 0.08f, state.sneaking ? 0.38f : 0.22f, 0.17f);
+            m.translate(side * 0.08f, sneaking ? 0.4f : 0.24f, 0.17f);
             m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
-            int s = side;
+            float s = side;
             queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
-                var p = entry.getPositionMatrix();
-                // drei Reihen Federn: lang und dunkel hinten, kurz und hell vorne
-                for (int layer = 0; layer < 3; layer++) {
-                    int count = 14 - layer * 2;
-                    float z = -layer * 0.012f;
-                    for (int i = 0; i < count; i++) {
-                        float u = i / (float) (count - 1);
-                        float x = s * (0.04f + u * 1.15f);
-                        float y = boneY(u);
-                        float length = (0.3f + 0.65f * u) * (1f - layer * 0.28f);
-                        float angle = (float) Math.toRadians(8 + 62 * u * u);
-                        float dx = s * (float) Math.sin(angle) * length;
-                        float dy = (float) Math.cos(angle) * length;
-                        float w = 0.065f;
-
-                        int root = argb(mix(color, 0xFFFFFF, 0.25f + layer * 0.25f), 235);
-                        int tip = argb(mix(color, 0x101020, 0.35f - layer * 0.15f), 190);
-
-                        float mx = x + dx * 0.75f;
-                        float my = y + dy * 0.75f;
-                        float[][] q = {
-                                {x - w, y, z}, {x + w, y, z}, {mx + w, my, z}, {mx - w, my, z},
-                                {mx - w, my, z}, {mx + w, my, z}, {x + dx, y + dy, z}, {x + dx, y + dy, z}
-                        };
-                        int[] c = {root, root, tip, tip, tip, tip, tip, tip};
-                        for (int v = 0; v < 8; v++) vc.vertex(p, q[v][0], q[v][1], q[v][2]).color(c[v]);
-                        for (int start = 0; start < 8; start += 4) {
-                            for (int v = start + 3; v >= start; v--) {
-                                vc.vertex(p, q[v][0], q[v][1], q[v][2]).color(c[v]);
-                            }
-                        }
-                    }
+                Matrix4f p = entry.getPositionMatrix();
+                // Schwungfedern, mittlere Federn, Deckfedern
+                row(p, vc, s, 18, 0.95f, 0.000f, dark, mix(dark, glow, 0.55f));
+                row(p, vc, s, 16, 0.62f, 0.014f, mix(dark, glow, 0.12f), mix(dark, glow, 0.4f));
+                row(p, vc, s, 14, 0.34f, 0.028f, mix(dark, glow, 0.25f), mix(dark, glow, 0.6f));
+                // leuchtende Kante oben
+                for (int i = 0; i < 16; i++) {
+                    float u = i / 16f;
+                    float v = (i + 1) / 16f;
+                    quad(p, vc, 0xFF000000 | glow,
+                            s * u * 1.3f, boneY(u) - 0.05f, 0.04f, s * v * 1.3f, boneY(v) - 0.05f, 0.04f,
+                            s * v * 1.3f, boneY(v), 0.04f, s * u * 1.3f, boneY(u), 0.04f);
                 }
             });
             m.pop();
         }
     }
 
-    // Bogen des Flügelknochens (negativ = nach oben)
-    private static float boneY(float u) {
-        return (float) -Math.sin(u * Math.PI * 0.72) * 0.55f;
+    private static void row(Matrix4f p, VertexConsumer vc, float s, int count, float size, float z,
+                            int rootColor, int tipColor) {
+        for (int i = 0; i < count; i++) {
+            float u = i / (float) (count - 1);
+            float x = s * u * 1.3f;
+            float y = boneY(u) - 0.02f;
+            float length = size * (0.45f + 0.75f * (float) Math.pow(u, 0.7));
+            double angle = Math.toRadians(4 + 68 * u * u);
+            float dx = s * (float) Math.sin(angle);
+            float dy = (float) Math.cos(angle);
+            float nx = dy * 0.085f;
+            float ny = -dx * 0.085f;
+            float mx = x + dx * length * 0.8f;
+            float my = y + dy * length * 0.8f;
+            float fz = z + i * 0.0006f;
+            int root = 0xF5000000 | rootColor;
+            int tip = 0xE0000000 | tipColor;
+
+            vertex(p, vc, x - nx, y - ny, fz, root);
+            vertex(p, vc, x + nx, y + ny, fz, root);
+            vertex(p, vc, mx + nx, my + ny, fz, tip);
+            vertex(p, vc, mx - nx, my - ny, fz, tip);
+            // spitzes Federende
+            float tx = x + dx * length;
+            float ty = y + dy * length;
+            quad(p, vc, tip, mx - nx, my - ny, fz, mx + nx, my + ny, fz, tx, ty, fz, tx, ty, fz);
+        }
     }
 
-    private static int argb(int rgb, int alpha) {
-        return alpha << 24 | rgb;
+    // Oberkante: steigt an und fällt außen leicht ab (negativ = nach oben)
+    private static float boneY(float u) {
+        return (float) -Math.sin(u * Math.PI * 0.68) * 0.62f;
+    }
+
+    private void rings(MatrixStack m, OrderedRenderCommandQueue queue, float time) {
+        int glow = Config.color();
+        float pulse = (float) Math.sin(time * 2) * 0.05f;
+        float wave = (time * 0.7f) % 1f;
+        queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
+            Matrix4f p = entry.getPositionMatrix();
+            ring(p, vc, 0.65f + pulse, 0.05f, 1.485f, 0xF0000000 | glow);
+            ring(p, vc, 0.65f + pulse, 0.18f, 1.49f, 0x50000000 | glow);
+            ring(p, vc, 1.35f - pulse, 0.04f, 1.485f, 0xD0000000 | glow);
+            ring(p, vc, 1.35f - pulse, 0.16f, 1.49f, 0x40000000 | glow);
+            ring(p, vc, 0.3f + wave * 1.6f, 0.03f, 1.48f, (int) (200 * (1 - wave)) << 24 | glow);
+        });
+    }
+
+    private static void ring(Matrix4f p, VertexConsumer vc, float radius, float width, float y, int color) {
+        float in = radius - width / 2;
+        float out = radius + width / 2;
+        for (int i = 0; i < 48; i++) {
+            double a = i * Math.PI * 2 / 48;
+            double b = (i + 1) * Math.PI * 2 / 48;
+            float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+            float cb = (float) Math.cos(b), sb = (float) Math.sin(b);
+            quad(p, vc, color, ca * in, y, sa * in, ca * out, y, sa * out, cb * out, y, sb * out, cb * in, y, sb * in);
+        }
+    }
+
+    private void spikes(MatrixStack m, OrderedRenderCommandQueue queue, float time) {
+        int glow = Config.color();
+        queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
+            Matrix4f p = entry.getPositionMatrix();
+            for (int i = 0; i < 16; i++) {
+                double a = i * Math.PI * 2 / 16 + time * 0.3;
+                float c = (float) Math.cos(a), s = (float) Math.sin(a);
+                float in = 0.42f;
+                float out = 0.78f + (float) Math.sin(time * 4 + i) * 0.1f;
+                float w = 0.035f;
+                float x = c * in, y = 0.3f + s * in;
+                float tx = c * out, ty = 0.3f + s * out;
+                quad(p, vc, 0xD0000000 | glow, x - s * w, y + c * w, 0.2f, x + s * w, y - c * w, 0.2f,
+                        tx, ty, 0.2f, tx, ty, 0.2f);
+            }
+        });
+    }
+
+    private void crown(MatrixStack m, OrderedRenderCommandQueue queue, float time) {
+        int dark = 0xFF000000 | Config.darkColor();
+        int glow = 0xFF000000 | Config.color();
+        m.push();
+        m.translate(0f, -0.68f + (float) Math.sin(time * 2) * 0.02f, 0f);
+        for (int side = 0; side < 4; side++) {
+            m.push();
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 90f));
+            queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
+                Matrix4f p = entry.getPositionMatrix();
+                float r = 0.24f;
+                quad(p, vc, dark, -r, -0.07f, r, r, -0.07f, r, r, 0.04f, r, -r, 0.04f, r);
+                quad(p, vc, glow, -r, 0.02f, r + 0.002f, r, 0.02f, r + 0.002f,
+                        r, 0.04f, r + 0.002f, -r, 0.04f, r + 0.002f);
+                for (int i = 0; i < 3; i++) {
+                    float x = -r + i * 0.2f;
+                    quad(p, vc, dark, x, -0.16f, r, x + 0.08f, -0.16f, r, x + 0.08f, -0.07f, r, x, -0.07f, r);
+                }
+            });
+            m.pop();
+        }
+        m.pop();
+    }
+
+    private void aurora(MatrixStack m, OrderedRenderCommandQueue queue, float time, float bodyYaw) {
+        int glow = Config.color();
+        m.push();
+        // Körperdrehung ausgleichen, damit der Himmel stehen bleibt
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bodyYaw));
+        queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
+            Matrix4f p = entry.getPositionMatrix();
+            for (int band = 0; band < 3; band++) {
+                float radius = 34f + band * 4;
+                for (int i = 0; i < 72; i++) {
+                    float a = (float) (i * Math.PI * 2 / 72);
+                    float b = (float) ((i + 1) * Math.PI * 2 / 72);
+                    float ya = bandY(a, band, time);
+                    float yb = bandY(b, band, time);
+                    float ha = 5f + (float) Math.sin(a * 5 + time + band) * 2.5f;
+                    float hb = 5f + (float) Math.sin(b * 5 + time + band) * 2.5f;
+                    float x1 = (float) Math.cos(a) * radius, z1 = (float) Math.sin(a) * radius;
+                    float x2 = (float) Math.cos(b) * radius, z2 = (float) Math.sin(b) * radius;
+                    int bright = 0x78000000 | glow;
+                    int fade = glow;
+
+                    vertex(p, vc, x1, ya, z1, bright);
+                    vertex(p, vc, x2, yb, z2, bright);
+                    vertex(p, vc, x2, yb - hb, z2, fade);
+                    vertex(p, vc, x1, ya - ha, z1, fade);
+                }
+            }
+        });
+        m.pop();
+    }
+
+    private static float bandY(float angle, int band, float time) {
+        return -7f - band * 4 + (float) Math.sin(angle * 3 + time * 0.5f + band * 2) * 3f;
+    }
+
+    private static void vertex(Matrix4f p, VertexConsumer vc, float x, float y, float z, int color) {
+        vc.vertex(p, x, y, z).color(color);
+    }
+
+    private static void quad(Matrix4f p, VertexConsumer vc, int color, float... v) {
+        for (int i = 0; i < 12; i += 3) vertex(p, vc, v[i], v[i + 1], v[i + 2], color);
     }
 
     private static int mix(int a, int b, float f) {

@@ -24,12 +24,17 @@ public class MenuScreen extends Screen {
             Config.colorIndex = (Config.colorIndex + 1) % Config.COLOR_NAMES.length;
             b.setMessage(colorLabel());
             Config.save();
-        }).dimensions(width / 2 - 154, y, 150, 20).build());
+        }).dimensions(width / 2 - 154, y, 100, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Alles an"), b -> {
+            for (Config.Feature f : Config.Feature.values()) f.on = true;
+            Config.save();
+            clearAndInit();
+        }).dimensions(width / 2 - 50, y, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Alles aus"), b -> {
             for (Config.Feature f : Config.Feature.values()) f.on = false;
             Config.save();
             clearAndInit();
-        }).dimensions(width / 2 + 4, y, 150, 20).build());
+        }).dimensions(width / 2 + 54, y, 100, 20).build());
     }
 
     private static Text colorLabel() {

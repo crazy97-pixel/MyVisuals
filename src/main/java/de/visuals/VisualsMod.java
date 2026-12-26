@@ -21,6 +21,7 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
 public class VisualsMod implements ClientModInitializer {
@@ -28,6 +29,9 @@ public class VisualsMod implements ClientModInitializer {
     private int targetTicks;
     private boolean wasOnGround = true;
     private int age;
+    private long hitTime;
+    private int ringTicks;
+    private double ringX, ringY, ringZ;
 
     @Override
     public void onInitializeClient() {
@@ -40,7 +44,14 @@ public class VisualsMod implements ClientModInitializer {
             if (world.isClient() && entity instanceof LivingEntity living) {
                 target = living;
                 targetTicks = 60;
-                if (Feature.HIT.on) burst(living);
+                if (Feature.HIT.on) {
+                    burst(living);
+                    hitTime = Util.getMeasuringTimeMs();
+                    ringTicks = 6;
+                    ringX = living.getX();
+                    ringY = living.getBodyY(0.5);
+                    ringZ = living.getZ();
+                }
             }
             return ActionResult.PASS;
         });
@@ -57,13 +68,40 @@ public class VisualsMod implements ClientModInitializer {
         });
 
         HudElementRegistry.addLast(Identifier.of("myvisuals", "target"),
-                (context, counter) -> drawTarget(context));
+                (context, counter) -> {
+                    drawTarget(context);
+                    drawHit(context);
+                });
     }
 
     private void burst(LivingEntity e) {
-        for (int i = 0; i < 20; i++) {
-            spawn(ParticleTypes.END_ROD, e.getX(), e.getBodyY(0.6), e.getZ(),
-                    rnd(0.3), rnd(0.3), rnd(0.3));
+        double y = e.getBodyY(0.6);
+        for (int i = 0; i < 25; i++) {
+            spawn(ParticleTypes.END_ROD, e.getX(), y, e.getZ(), rnd(0.3), rnd(0.3), rnd(0.3));
+            spawn(ParticleTypes.CRIT, e.getX(), y, e.getZ(), rnd(0.8), rnd(0.8), rnd(0.8));
+        }
+        // zwei gekreuzte Schnitte
+        for (int i = -10; i <= 10; i++) {
+            double k = i / 10.0;
+            spawn(dust(), e.getX() + k * 0.8, y + k * 0.8, e.getZ(), 0, 0, 0);
+            spawn(dust(), e.getX(), y - k * 0.8, e.getZ() + k * 0.8, 0, 0, 0);
+        }
+    }
+
+    private void drawHit(DrawContext c) {
+        float t = (Util.getMeasuringTimeMs() - hitTime) / 300f;
+        if (!Feature.HIT.on || t >= 1f) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        int cx = mc.getWindow().getScaledWidth() / 2;
+        int cy = mc.getWindow().getScaledHeight() / 2;
+        int color = (int) (255 * (1 - t)) << 24 | Config.color();
+        int start = 4 + (int) (t * 10);
+        for (int i = start; i < start + 6; i++) {
+            for (int sx = -1; sx <= 1; sx += 2) {
+                for (int sy = -1; sy <= 1; sy += 2) {
+                    c.fill(cx + sx * i, cy + sy * i, cx + sx * i + 2, cy + sy * i + 2, color);
+                }
+            }
         }
     }
 
@@ -81,6 +119,15 @@ public class VisualsMod implements ClientModInitializer {
             target = null;
         }
         selfEffects(client);
+
+        if (ringTicks > 0) {
+            double r = (7 - ringTicks) * 0.28;
+            for (int i = 0; i < 28; i++) {
+                double a = i * Math.PI * 2 / 28;
+                spawn(dust(), ringX + Math.cos(a) * r, ringY, ringZ + Math.sin(a) * r, 0, 0, 0);
+            }
+            ringTicks--;
+        }
 
         if (targetTicks > 0) targetTicks--;
         if (target != null && (targetTicks == 0 || !target.isAlive())) target = null;

@@ -32,6 +32,9 @@ public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntity
         if (Feature.RINGS.on) rings(m, queue, time);
         if (Feature.SPIKES.on) spikes(m, queue, time);
         if (Feature.CROWN.on) crown(m, queue, time);
+        if (Feature.HAT.on) hat(m, queue);
+        if (Feature.HALO.on) halo(m, queue, time);
+        if (Feature.ORBIT.on) orbit(m, queue, time);
         if (Feature.AURORA.on) aurora(m, queue, time, state.bodyYaw);
     }
 
@@ -73,6 +76,8 @@ public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntity
             m.translate(side * 0.08f, sneaking ? 0.4f : 0.24f, 0.17f);
             m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
             m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-side * lift));
+            float size = Config.Setting.WING_SIZE.value;
+            m.scale(size, size, size);
             float s = side;
             queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
                 Matrix4f p = entry.getPositionMatrix();
@@ -169,6 +174,47 @@ public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntity
                         tx, ty, 0.2f, tx, ty, 0.2f);
             }
         });
+    }
+
+    private void hat(MatrixStack m, OrderedRenderCommandQueue queue) {
+        int glow = Config.color();
+        int dark = Config.darkColor();
+        queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
+            Matrix4f p = entry.getPositionMatrix();
+            float r = 0.62f, rim = -0.44f, top = -0.8f;
+            for (int i = 0; i < 32; i++) {
+                double a = i * Math.PI * 2 / 32;
+                double b = (i + 1) * Math.PI * 2 / 32;
+                int color = 0xD8000000 | (i % 2 == 0 ? dark : mix(dark, glow, 0.25f));
+                quad(p, vc, color, 0f, top, 0f, 0f, top, 0f,
+                        (float) Math.cos(b) * r, rim, (float) Math.sin(b) * r,
+                        (float) Math.cos(a) * r, rim, (float) Math.sin(a) * r);
+            }
+            ring(p, vc, r, 0.035f, rim + 0.003f, 0xFF000000 | glow);
+        });
+    }
+
+    private void halo(MatrixStack m, OrderedRenderCommandQueue queue, float time) {
+        int glow = Config.color();
+        float y = -0.9f + (float) Math.sin(time * 2) * 0.03f;
+        queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
+            Matrix4f p = entry.getPositionMatrix();
+            ring(p, vc, 0.3f, 0.045f, y, 0xFF000000 | glow);
+            ring(p, vc, 0.3f, 0.13f, y + 0.002f, 0x45000000 | glow);
+        });
+    }
+
+    private void orbit(MatrixStack m, OrderedRenderCommandQueue queue, float time) {
+        for (int i = 0; i < 3; i++) {
+            m.push();
+            m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(time * 80f + i * 120f));
+            m.translate(0.95f, 0.5f + (float) Math.sin(time * 2 + i * 2) * 0.12f, 0f);
+            // Spitze zeigt nach unten
+            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(12f));
+            m.scale(0.8f, 0.8f, 0.8f);
+            Knife.model(m, queue);
+            m.pop();
+        }
     }
 
     private void crown(MatrixStack m, OrderedRenderCommandQueue queue, float time) {

@@ -72,6 +72,7 @@ public class VisualsMod implements ClientModInitializer {
                 (context, counter) -> {
                     drawTarget(context);
                     drawHit(context);
+                    Hud.draw(context);
                 });
     }
 
@@ -195,6 +196,10 @@ public class VisualsMod implements ClientModInitializer {
         if (Feature.FLAMES.on && age % 2 == 0) {
             spawn(ParticleTypes.SOUL_FIRE_FLAME, p.getX() + rnd(0.35), p.getY() + 0.1 + Math.random() * 0.3,
                     p.getZ() + rnd(0.35), 0, 0.02, 0);
+        }
+        if (Feature.PETALS.on) {
+            spawn(ParticleTypes.CHERRY_LEAVES, p.getX() + rnd(7), p.getY() + 2.5 + rnd(1.5),
+                    p.getZ() + rnd(7), 0, 0, 0);
         }
         if (Feature.STARS.on && age % 3 == 0) {
             spawn(ParticleTypes.END_ROD, p.getX() + rnd(4), p.getY() + 0.5 + Math.random() * 3,

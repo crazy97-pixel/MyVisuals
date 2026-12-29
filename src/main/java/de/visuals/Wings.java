@@ -31,7 +31,7 @@ public class Wings extends FeatureRenderer<PlayerEntityRenderState, PlayerEntity
 
         float time = (Util.getMeasuringTimeMs() % 1000000) / 1000f;
         if (Feature.WINGS.on) wings(m, queue, light, state.sneaking);
-        if (Feature.KNIFE.on) {
+        if (Knife.visible()) {
             knifeInHand(m, queue, state);
             swoosh(m, queue);
         }

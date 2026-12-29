@@ -1,6 +1,5 @@
 package de.visuals.mixin;
 
-import de.visuals.Config;
 import de.visuals.Knife;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
@@ -19,7 +18,7 @@ public class HeldItemRendererMixin {
     private void myvisuals$knife(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand,
                                  float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices,
                                  OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
-        if (hand == Hand.MAIN_HAND && Config.Feature.KNIFE.on && !player.isInvisible()) {
+        if (hand == Hand.MAIN_HAND && Knife.visible() && !player.isInvisible()) {
             Knife.render(matrices, queue, light);
             ci.cancel();
         }

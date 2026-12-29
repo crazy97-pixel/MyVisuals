@@ -12,6 +12,7 @@ public class Config {
     public enum Feature {
         KNIFE("Messer", "in der rechten Hand", 0),
         KNIFE_SPIN("Schwing-Animation", "beim Hauen", 0),
+        SWORD_ONLY("Nur mit Schwert", "sonst normales Item", 0),
 
         WINGS("Flügel", "Federn, F5", 1),
         ORBIT("Kreis-Messer", "schweben um dich", 1),
@@ -74,6 +75,10 @@ public class Config {
         }
     }
 
+    static {
+        Feature.SWORD_ONLY.on = true; // von Anfang an nur beim Schwert
+    }
+
     public static final String[] COLOR_NAMES = {"Lila", "Schatten", "Blau", "Weiß", "Rot"};
     private static final int[] COLORS = {0xB48CFF, 0xFFB8EE, 0x4FC3FF, 0xF0F0FF, 0xFF4F6D};
     public static int colorIndex = 0;
@@ -130,7 +135,7 @@ public class Config {
                 // Standardwert behalten
             }
         }
-        for (Feature f : Feature.values()) f.on = Boolean.parseBoolean(p.getProperty(f.name(), "false"));
+        for (Feature f : Feature.values()) f.on = Boolean.parseBoolean(p.getProperty(f.name(), String.valueOf(f.on)));
     }
 
     public static void save() {

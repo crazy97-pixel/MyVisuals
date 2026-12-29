@@ -64,7 +64,7 @@ public class MenuScreen extends Screen {
 
     private int rowStep() {
         int n = Math.max(1, features().size());
-        int space = h() - 44 - settings().size() * 29;
+        int space = h() - 44 - settings().size() * 29 - (tab == 0 ? 28 : 0);
         return Math.min(34, space / n);
     }
 

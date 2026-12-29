@@ -1,6 +1,6 @@
 package de.visuals.mixin;
 
-import de.visuals.Config;
+import de.visuals.Knife;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
@@ -23,7 +23,7 @@ public class HeldItemFeatureMixin {
                                     MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
                                     CallbackInfo ci) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (arm == Arm.RIGHT && Config.Feature.KNIFE.on && mc.player != null
+        if (arm == Arm.RIGHT && Knife.visible() && mc.player != null
                 && state instanceof PlayerEntityRenderState player && player.id == mc.player.getId()) {
             ci.cancel();
         }

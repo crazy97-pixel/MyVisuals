@@ -1,7 +1,9 @@
 package de.visuals;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
@@ -50,6 +52,13 @@ public class Knife {
 
     private static long start;
     private static int trick = -1;
+
+    /** Messer anzeigen? Mit "Nur mit Schwert" nur, wenn ein Schwert in der Hand ist. */
+    public static boolean visible() {
+        var player = MinecraftClient.getInstance().player;
+        if (!Config.Feature.KNIFE.on || player == null) return false;
+        return !Config.Feature.SWORD_ONLY.on || player.getMainHandStack().isIn(ItemTags.SWORDS);
+    }
 
     /** Wird beim Hauen aufgerufen; die Animationen wechseln sich ab. */
     public static void startTrick() {

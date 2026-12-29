@@ -6,41 +6,47 @@ import java.nio.file.*;
 import java.util.Properties;
 
 public class Config {
-    public static final String[] CATEGORIES = {"Messer", "Kosmetik", "Effekte", "HUD", "Optionen"};
+    public static final String[] CATEGORIES = {"Messer", "Kosmetik", "Effekte", "Himmel", "HUD", "Optionen"};
+    public static final int OPTIONS = 5;
 
     public enum Feature {
-        KNIFE("Karambit", 0),
-        KNIFE_SPIN("Animationen beim Hauen", 0),
+        KNIFE("Messer", "in der rechten Hand", 0),
+        KNIFE_SPIN("Schwing-Animation", "beim Hauen", 0),
 
-        WINGS("Flügel", 1),
-        ORBIT("Kreisende Messer", 1),
-        HAT("China-Hut", 1),
-        HALO("Heiligenschein", 1),
-        CROWN("Krone", 1),
-        RINGS("Boden-Ringe", 1),
-        SPIKES("Strahlen", 1),
-        AURORA("Aurora-Himmel", 1),
+        WINGS("Flügel", "Federn, F5", 1),
+        ORBIT("Kreis-Messer", "schweben um dich", 1),
+        HAT("China-Hut", "F5", 1),
+        HALO("Heiligenschein", "F5", 1),
+        CROWN("Krone", "F5", 1),
+        RINGS("Boden-Ringe", "F5", 1),
+        SPIKES("Strahlen", "am Rücken", 1),
 
-        HIT("Hit-Animation", 2),
-        LIGHTNING("Blitz bei Kill", 2),
-        AURA("Aura um Gegner", 2),
-        SELF_AURA("Aura um mich", 2),
-        FLAMES("Blaue Flammen", 2),
-        STARS("Sterne um mich", 2),
-        PETALS("Kirschblüten", 2),
-        SNOW("Schneesturm", 2),
-        JUMP("Sprung-Kreise", 2),
-        TRAIL("Lauf-Spur", 2),
+        HIT("Hit-Animation", "beim Treffen", 2),
+        LIGHTNING("Blitz bei Kill", "Finisher", 2),
+        AURA("Gegner-Aura", "um dein Ziel", 2),
+        SELF_AURA("Eigene Aura", "um dich", 2),
+        FLAMES("Blaue Flammen", "am Boden", 2),
+        STARS("Funken", "um dich", 2),
+        PETALS("Kirschblüten", "fallen", 2),
+        SNOW("Schneesturm", "Schnee", 2),
+        JUMP("Sprung-Kreise", "beim Springen", 2),
+        TRAIL("Lauf-Spur", "beim Laufen", 2),
 
-        TARGET_HUD("Target HUD", 3),
-        KEYS("Tasten-Anzeige", 3),
-        INFO("FPS und Koordinaten", 3);
+        AURORA("Polarlicht", "nachts am schönsten", 3),
+        SHOOTING("Sternschnuppen", "fliegen vorbei", 3),
+        SKY_STARS("Sternenhimmel", "funkelt", 3),
+
+        TARGET_HUD("Target HUD", "Leben vom Gegner", 4),
+        KEYS("Tasten-Anzeige", "WASD und Maus", 4),
+        INFO("FPS + Position", "oben links", 4);
 
         public final String label;
+        public final String info;
         public final int category;
         public boolean on = false;
-        Feature(String label, int category) {
+        Feature(String label, String info, int category) {
             this.label = label;
+            this.info = info;
             this.category = category;
         }
     }
@@ -71,6 +77,14 @@ public class Config {
     public static final String[] COLOR_NAMES = {"Lila", "Schatten", "Blau", "Weiß", "Rot"};
     private static final int[] COLORS = {0xB48CFF, 0xFFB8EE, 0x4FC3FF, 0xF0F0FF, 0xFF4F6D};
     public static int colorIndex = 0;
+
+    public static final String[] KNIFE_NAMES = {"Karambit", "Butterfly", "Kunai", "Dolch", "Katana"};
+    public static int knifeType = 0;
+
+    /** Karambit und Kunai haben einen Fingerring. */
+    public static boolean knifeHasRing() {
+        return knifeType == 0 || knifeType == 2;
+    }
 
     public static int color() {
         return COLORS[colorIndex];
@@ -104,6 +118,11 @@ public class Config {
         } catch (NumberFormatException e) {
             colorIndex = 0;
         }
+        try {
+            knifeType = Math.floorMod(Integer.parseInt(p.getProperty("knife", "0")), KNIFE_NAMES.length);
+        } catch (NumberFormatException e) {
+            knifeType = 0;
+        }
         for (Setting s : Setting.values()) {
             try {
                 s.set(Float.parseFloat(p.getProperty(s.name(), String.valueOf(s.value))));
@@ -119,6 +138,7 @@ public class Config {
         for (Setting s : Setting.values()) p.setProperty(s.name(), String.valueOf(s.value));
         for (Feature f : Feature.values()) p.setProperty(f.name(), String.valueOf(f.on));
         p.setProperty("color", String.valueOf(colorIndex));
+        p.setProperty("knife", String.valueOf(knifeType));
         try (OutputStream out = Files.newOutputStream(file())) {
             p.store(out, "My Visuals");
         } catch (IOException e) {

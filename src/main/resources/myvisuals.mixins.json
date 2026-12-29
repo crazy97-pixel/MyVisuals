@@ -2,6 +2,6 @@
   "required": true,
   "package": "de.visuals.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["HeldItemRendererMixin"],
+  "client": ["HeldItemRendererMixin", "HeldItemFeatureMixin"],
   "injectors": { "defaultRequire": 1 }
 }

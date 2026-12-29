@@ -121,6 +121,7 @@ public class VisualsMod implements ClientModInitializer {
             target = null;
         }
         selfEffects(client);
+        Sky.tick(client);
         if (p.handSwinging) Knife.startTrick();
 
         if (ringTicks > 0) {
@@ -207,17 +208,25 @@ public class VisualsMod implements ClientModInitializer {
         }
     }
 
+    private float shownHp = 1f;
+
     private void drawTarget(DrawContext c) {
         if (!Feature.TARGET_HUD.on || target == null) return;
         MinecraftClient mc = MinecraftClient.getInstance();
         int x = mc.getWindow().getScaledWidth() / 2 + 20;
         int y = mc.getWindow().getScaledHeight() / 2 + 10;
         float hp = Math.max(0, Math.min(1, target.getHealth() / target.getMaxHealth()));
-        c.fill(x, y, x + 120, y + 34, 0xAA101018);
-        c.drawTextWithShadow(mc.textRenderer, target.getName(), x + 6, y + 6, 0xFFFFFFFF);
-        c.drawTextWithShadow(mc.textRenderer, String.format("%.1f HP", target.getHealth()), x + 6, y + 17, 0xFFBBBBBB);
-        c.fill(x + 6, y + 28, x + 114, y + 31, 0xFF333344);
-        c.fill(x + 6, y + 28, x + 6 + (int) (108 * hp), y + 31, 0xFF000000 | Config.color());
+        shownHp += (hp - shownHp) * 0.12f;
+        int color = 0xFF000000 | Config.color();
+        Hud.round(c, x - 1, y - 1, 132, 40, 0x40000000 | Config.color());
+        Hud.round(c, x, y, 130, 38, 0xE0101119);
+        c.fill(x + 3, y + 7, x + 5, y + 31, color);
+        c.drawTextWithShadow(mc.textRenderer, target.getName(), x + 10, y + 7, 0xFFFFFFFF);
+        String text = String.format("%.1f HP", target.getHealth());
+        c.drawTextWithShadow(mc.textRenderer, text, x + 10, y + 18, 0xFFAEB2C8);
+        c.fill(x + 10, y + 30, x + 122, y + 33, 0xFF2A2E42);
+        c.fill(x + 10, y + 30, x + 10 + (int) (112 * shownHp), y + 33, 0x90FFFFFF);
+        c.fill(x + 10, y + 30, x + 10 + (int) (112 * hp), y + 33, color);
     }
 
     private static void spawn(ParticleEffect type, double x, double y, double z, double vx, double vy, double vz) {

@@ -20,7 +20,7 @@ public class HeldItemRendererMixin {
                                  float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices,
                                  OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
         if (hand == Hand.MAIN_HAND && Config.Feature.KNIFE.on && !player.isInvisible()) {
-            Knife.render(matrices, queue);
+            Knife.render(matrices, queue, light);
             ci.cancel();
         }
     }
